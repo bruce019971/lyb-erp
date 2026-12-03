@@ -167,6 +167,7 @@ export function getShipmentColumns(
     {
       title: "创建时间",
       dataIndex: "created_at",
+      sorter: true,
       valueType: "dateRange",
       width: 88,
       hideInSearch: true,
