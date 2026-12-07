@@ -66,26 +66,27 @@ export function calculateStorageRent(
   const deliveryDay = Date.parse(`${deliveryDate}T00:00:00.000Z`) / MILLISECONDS_PER_DAY;
   if (deliveryDay < arrivedDay) return { ...record, calculation_note: "送仓日期早于到仓日期，无法计算仓租" };
 
-  // 仓储天数按送仓日期与到仓日期的日历差计算，前30天免租。
-  const overdueDays = Math.max(deliveryDay - arrivedDay - FREE_STORAGE_DAYS, 0);
+  // 超期天数显示完整日历差；计费天数另行扣除前30天免租期。
+  const storageDays = deliveryDay - arrivedDay;
+  const chargeableDays = Math.max(storageDays - FREE_STORAGE_DAYS, 0);
 
   const boxCount = shipment.box_count;
   const validBoxCount = typeof boxCount === "number" &&
     Number.isInteger(boxCount) && boxCount > 0;
-  const firstTierDays = Math.min(overdueDays, 30);
-  const secondTierDays = Math.min(Math.max(overdueDays - 30, 0), 30);
-  const remainingDays = Math.max(overdueDays - 60, 0);
+  const firstTierDays = Math.min(chargeableDays, 30);
+  const secondTierDays = Math.min(Math.max(chargeableDays - 30, 0), 30);
+  const remainingDays = Math.max(chargeableDays - 60, 0);
   const rentPerBoxCents = firstTierDays * DAILY_RENT_CENTS +
     secondTierDays * SECOND_TIER_DAILY_RENT_CENTS +
     remainingDays * DAILY_RENT_CENTS;
 
   return {
     ...record,
-    overdue_days: overdueDays,
-    storage_fee: overdueDays === 0 ? 0 : validBoxCount
+    overdue_days: storageDays,
+    storage_fee: chargeableDays === 0 ? 0 : validBoxCount
       ? (rentPerBoxCents * boxCount) / 100
       : null,
-    calculation_note: overdueDays > 0 && !validBoxCount ? "缺少有效箱数，无法计算仓租" : null,
+    calculation_note: chargeableDays > 0 && !validBoxCount ? "缺少有效箱数，无法计算仓租" : null,
   };
 }
 
