@@ -223,7 +223,7 @@ function StorageRentTable() {
         }),
       }}
       headerTitle="仓租管理"
-      tooltip="显示所有已填写送仓时间的有效货件，包括尚未送仓的货件。超期天数＝送仓日期－到仓日期。仓租前30天免租，第31–60天每箱每天0.8元，第61–90天每箱每天1元，分段累计计算仓租。"
+      tooltip="显示所有已填写送仓时间的有效货件，包括尚未送仓的货件。超期天数＝送仓日期－到仓日期－30，最低为0。仓租前30天免租，第31–60天每箱每天0.8元，第61–90天每箱每天1元，分段累计计算仓租。"
       search={{ labelWidth: "auto", span: 8, collapsed: false, collapseRender: false }}
       options={false}
       toolBarRender={() => [
