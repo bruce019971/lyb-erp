@@ -29,6 +29,8 @@ import {
   type ShipmentSummary,
 } from "../_lib/shipments-request";
 import { getShipmentColumns } from "./shipments-columns";
+import { completeRelabelDownload } from "@/app/relabels/_lib/relabel-download-state";
+import { hasShipmentArrived } from "@/lib/shipment-instruction";
 import {
   isShipmentDeliveryOverdue,
   canEditShipmentInstructionStatus,
@@ -42,6 +44,8 @@ import {
   downloadShipmentCartonLabel,
   downloadShipmentLogisticsBoxMark,
 } from "../_lib/carton-label";
+
+const instructionRequests = new Set<string>();
 
 type ShipmentsTableProps = {
   actionRef?: MutableRefObject<ShipmentsTableAction | undefined>;
@@ -228,7 +232,7 @@ export default function ShipmentsTable({
   productOptions,
   logisticsOptions,
 }: ShipmentsTableProps) {
-  const { message } = App.useApp();
+  const { message, notification } = App.useApp();
   const handleDownloadCartonLabel = useCallback(
     async (record: ShipmentRecord) => {
       try {
@@ -285,12 +289,57 @@ export default function ShipmentsTable({
     loadRecords, reload, refresh, pagination, onTableChange,
   } = useServerTable<ShipmentRecord, ShipmentSummary>({ request: requestShipmentRecords, requestSummary: requestShipmentSummary, buildParams });
 
-  const selectedInstructionRecords = selectedRecords.filter(canEditShipmentInstructionStatus);
+  const [preparingId, setPreparingId] = useState<string | null>(null);
+  const selectedInstructionRecords = selectedRecords.filter(record =>
+    hasShipmentArrived(record) && canEditShipmentInstructionStatus(record));
   const selectedDeliverableRecords = selectedRecords.filter((record) =>
     record.delivery_status !== "是" && !record.is_delivery_completed && canEditShipmentDeliveryStatus(record),
   );
   const deliveryStatusUpdating = dataSource.some(isDeliveryStatusUpdating);
-  const statusUpdating = instructionUpdating || batchDelivering || deliveryStatusUpdating;
+  const statusUpdating = instructionUpdating || batchDelivering || deliveryStatusUpdating || !!preparingId;
+
+  const handlePrepareInstruction = useCallback(async (record: ShipmentRecord) => {
+    const shipmentNo = record.shipment_no?.trim();
+    if (!shipmentNo || statusUpdating || instructionRequests.size) return;
+    instructionRequests.add(record.id);
+    setPreparingId(record.id);
+    setEditingInstructionId(null);
+    try {
+      const response = await fetch(`/api/shipments/${encodeURIComponent(record.id)}/instruction`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shipmentNo, updatedAt: record.updated_at,
+          relabels: (record.relabel_records ?? []).map(({ id, delivery_shipment_no, relabel_type }) =>
+            ({ id, delivery_shipment_no, relabel_type })),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result?.text || !result.folder || !result.count) {
+        throw new Error(result?.error || "送仓资料下载失败");
+      }
+      for (const id of result.relabelIds) completeRelabelDownload(id);
+      notification.open({
+        key: "shipment-instruction",
+        type: result.copied ? "success" : "warning",
+        message: `已下载 ${result.count} 个文件，${result.copied ? "指令已复制" : "自动复制失败"}`,
+        description: (
+          <Space direction="vertical" size={4}>
+            <Typography.Text type="secondary">下载/{result.folder}/</Typography.Text>
+            <Typography.Text copyable={{ text: result.text }} style={{ whiteSpace: "pre-line" }}>
+              {result.text}
+            </Typography.Text>
+          </Space>
+        ),
+        duration: result.copied ? 8 : 0,
+      });
+    } catch (error) {
+      message.error(`${shipmentNo} ${error instanceof Error ? error.message : "送仓资料下载失败"}`, 8);
+    } finally {
+      instructionRequests.delete(record.id);
+      setPreparingId(null);
+    }
+  }, [statusUpdating, message, notification]);
 
   const handleChangeInstructionStatus = useCallback(async (record: ShipmentRecord, value: string) => {
     if (statusUpdating) return;
@@ -333,7 +382,7 @@ export default function ShipmentsTable({
       if (failures.length) {
         message.error(`${summary}，失败 ${failures.length} 条：${failures[0].message}。未完成的记录仍保留勾选。`, 8);
       } else {
-        message.success(skipped ? `${summary}；跳过 ${skipped} 条未设置送仓时间的货件` : summary);
+        message.success(skipped ? `${summary}，跳过 ${skipped} 条未到仓或未设置送仓时间的货件` : summary);
       }
     } catch (error) {
       message.error(error instanceof Error ? error.message : "批量设置已提交指令失败");
@@ -473,14 +522,18 @@ export default function ShipmentsTable({
         logisticsOptions,
         {
           editingId: editingInstructionId,
+          preparingId,
           updating: statusUpdating,
           onStart: (record) => setEditingInstructionId(record.id),
           onCancel: () => setEditingInstructionId(null),
           onChange: (record, value) => void handleChangeInstructionStatus(record, value),
+          onPrepare: (record) => void handlePrepareInstruction(record),
         },
       ),
     [
       editingInstructionId,
+      preparingId,
+      handlePrepareInstruction,
       statusUpdating,
       handleChangeInstructionStatus,
       isDeleting,
@@ -644,7 +697,7 @@ export default function ShipmentsTable({
           setColumnsStateMap(value as ShipmentColumnsState),
       }}
       scroll={{
-        x: 2172,
+        x: 2263,
         y: searchCollapsed
           ? SHIPMENTS_TABLE_SCROLL_Y_COLLAPSED
           : SHIPMENTS_TABLE_SCROLL_Y_EXPANDED,

@@ -3,6 +3,7 @@ import { message } from "antd";
 
 import { supabase } from "@/lib/supabase";
 import { getPageRange } from "@/lib/table-pagination";
+import { hasShipmentArrived } from "@/lib/shipment-instruction";
 
 import {
   shipmentDateFields,
@@ -684,24 +685,29 @@ export async function updateShipmentInstructionStatus(
   if (value !== "是" && value !== "否") {
     throw new Error("是否提交指令只能设置为是或否");
   }
+  if (value === "是" && !hasShipmentArrived(record)) throw new Error("货件尚未到仓");
   if (!canEditShipmentInstructionStatus(record)) {
     throw new Error("请先设置送仓时间，再修改是否提交指令");
   }
 
-  const { data, error } = await supabase
+  let update = supabase
     .from("shipment_records")
     .update({ instruction_submitted: value, updated_at: new Date().toISOString() })
     .eq("id", record.id)
-    .eq("status", "有效")
-    .select("*")
-    .single();
+    .eq("status", "有效");
+  if (value === "是") {
+    update = record.overseas_warehouse_arrived_at
+      ? update.eq("overseas_warehouse_arrived_at", record.overseas_warehouse_arrived_at)
+      : update.is("overseas_warehouse_arrived_at", null).eq("warehouse_arrived_status", "是");
+  }
+  const { data, error } = await update.select("*").single();
 
   if (error) throw error;
   return data as ShipmentRecord;
 }
 
 export async function batchMarkShipmentInstructionsSubmitted(records: ShipmentRecord[]) {
-  return batchUpdateShipmentRecords(records, (record) => updateShipmentInstructionStatus(record, "是"));
+  return batchUpdateShipmentRecords(records.filter(hasShipmentArrived), (record) => updateShipmentInstructionStatus(record, "是"));
 }
 
 export async function batchMarkShipmentsDelivered(records: ShipmentRecord[]) {

@@ -1,4 +1,5 @@
 import dayjs from "dayjs";
+import { hasShipmentArrived } from "@/lib/shipment-instruction";
 
 export type ShipmentRelabelRecord = {
   id: string;
@@ -106,6 +107,7 @@ export function getShipmentEstimatedDeliveryTime(record: ShipmentRecord) {
 }
 
 export function canEditShipmentInstructionStatus(record: ShipmentRecord) {
+  if (!hasShipmentArrived(record) && record.instruction_submitted !== "是") return false;
   const deliveryTimes =
     record.is_relabel === "是" && record.relabel_delivery_times?.length
       ? record.relabel_delivery_times

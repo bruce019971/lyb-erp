@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 
 import type { RelabelRecord } from "../_lib/relabels";
 import { completeRelabelDownload } from "../_lib/relabel-download-state";
+import { downloadFile, instructionExcel } from "../_lib/instruction-files";
 
 export default function RelabelInstructionDownload({
   record,
@@ -24,25 +25,7 @@ export default function RelabelInstructionDownload({
     setDownloading(true);
 
     try {
-      const response = await fetch("/templates/rsh-relabel-instruction.xlsx");
-      if (!response.ok) throw new Error("换标指令模板读取失败，请稍后重试");
-
-      const { createRelabelInstruction } = await import("../_lib/relabel-instruction");
-      const { buffer, fileName } = await createRelabelInstruction(
-        record,
-        await response.arrayBuffer(),
-      );
-      const blob = new Blob([buffer], {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      });
-      const objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = objectUrl;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      downloadFile(await instructionExcel(record));
       completeRelabelDownload(record.id);
     } catch (error) {
       message.error(error instanceof Error ? error.message : "换标指令下载失败，请稍后重试");

@@ -2,11 +2,13 @@ import {
   DeleteOutlined,
   EditOutlined,
   FileSyncOutlined,
+  DownloadOutlined,
   ShoppingCartOutlined,
   QrcodeOutlined,
 } from "@ant-design/icons";
 import type { ProColumns } from "@ant-design/pro-components";
 import { Button, Select, Tooltip, Typography } from "antd";
+import { hasShipmentArrived } from "@/lib/shipment-instruction";
 
 import {
   formatShipmentDate,
@@ -98,10 +100,12 @@ export function getShipmentColumns(
   logisticsOptions: LogisticsProviderOption[],
   instructionStatus: {
     editingId: string | null;
+    preparingId: string | null;
     updating: boolean;
     onStart: (record: ShipmentRecord) => void;
     onCancel: () => void;
     onChange: (record: ShipmentRecord, value: string) => void;
+    onPrepare: (record: ShipmentRecord) => void;
   },
 ): ProColumns<ShipmentRecord>[] {
   function DeliveryStatusTag({
@@ -526,7 +530,7 @@ export function getShipmentColumns(
           );
         }
         return (
-          <Tooltip title={canEdit ? "双击修改是否提交指令" : "请先设置送仓时间"}>
+          <Tooltip title={canEdit ? "双击修改是否提交指令" : !hasShipmentArrived(record) ? "货件尚未到仓" : "请先设置送仓时间"}>
             <span className={canEdit ? "inline-flex cursor-pointer" : "inline-flex"}>
               {record.instruction_submitted ?? "否"}
             </span>
@@ -615,11 +619,19 @@ export function getShipmentColumns(
     {
       title: "操作",
       valueType: "option",
-      width: 150,
+      width: 241,
       fixed: "right",
       search: false,
       render: (_, record) => {
         const hasCartonLabelUrl = Boolean(record.carton_label_url?.trim());
+        const relabel = record.is_relabel === "是" || !!record.relabel_records?.length;
+        const preparing = instructionStatus.preparingId === record.id;
+        const blocked = record.delivery_status === "是" || record.is_delivery_completed ? "货件已送仓"
+          : !hasShipmentArrived(record) ? "货件尚未到仓"
+          : !record.shipment_no?.trim() ? "缺少货件号"
+          : relabel && !record.relabel_records?.length ? "请先补齐换标记录"
+          : !canEditShipmentInstructionStatus(record) ? "请先设置送仓时间" : "";
+        const downloadTip = relabel ? "下载换标指令、所需标签和授权信，并复制指令文字" : "下载授权信并复制指令文字";
         const hasTrackingNo = Boolean(record.tracking_no?.trim());
         const hasLogisticsBoxMarkUrl = Boolean(
           record.logistics_box_mark_url?.trim(),
@@ -635,6 +647,15 @@ export function getShipmentColumns(
           logisticsProviderName === "赛易";
 
         return [
+          record.status === "有效" ? (
+            <Tooltip key="instruction" title={blocked || downloadTip}>
+              <Button type="link" size="small" icon={<DownloadOutlined />} loading={preparing}
+                disabled={!!blocked || instructionStatus.updating}
+                onClick={() => instructionStatus.onPrepare(record)}>
+                {preparing ? "下载中" : relabel ? "换标送仓" : "直接送仓"}
+              </Button>
+            </Tooltip>
+          ) : null,
           !hasCartonLabelUrl ? (
             <Tooltip key="generate-carton-label" title="生成外箱标签">
               <Button
