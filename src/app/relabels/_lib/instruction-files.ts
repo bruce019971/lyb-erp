@@ -1,19 +1,6 @@
 import type { RelabelRecord } from "./relabels";
 
-export type InstructionDetails = Pick<RelabelRecord,
-  "id" | "tracking_no" | "product_name" | "original_ml_code" | "new_ml_code" | "product_count"
-> & {
-  original_shipment_no: string;
-  delivery_shipment_no: string;
-  delivery_store: string;
-  delivery_time: string;
-  box_count: number;
-  relabel_type: string;
-  productUrl: string | null;
-  store: { seller_id: string; seller_alias: string | null; seller_type: string; seller_code: string | null };
-};
-
-export async function instructionExcel(record: RelabelRecord | InstructionDetails) {
+export async function instructionExcel(record: RelabelRecord) {
   const [response, { createRelabelInstruction }] = await Promise.all([
     fetch("/templates/rsh-relabel-instruction.xlsx"), import("./relabel-instruction"),
   ]);
