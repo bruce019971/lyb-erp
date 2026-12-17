@@ -312,8 +312,11 @@ function getDetailValue(label: string, context: InvoiceContext) {
   const { shipment, product, store } = context;
 
   switch (label) {
-    case "箱唛号":
-      return getBoxCount(shipment) ? `1~${getBoxCount(shipment)}` : "";
+    case "箱唛号": {
+      const boxCount = getBoxCount(shipment);
+      if (!boxCount) return "";
+      return boxCount === 1 ? "1" : `1~${boxCount}`;
+    }
     case "中文品名":
       // 产品类别
       return toDisplayText(product?.product_category);
