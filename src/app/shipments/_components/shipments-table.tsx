@@ -6,7 +6,6 @@ import {
   CheckCircleOutlined,
   CopyOutlined,
   DeleteOutlined,
-  DownOutlined,
   FilePdfOutlined,
   KeyOutlined,
   PlusOutlined,
@@ -17,7 +16,7 @@ import type { ActionType } from "@ant-design/pro-components";
 import { ProTable } from "@ant-design/pro-components";
 import { useServerTable } from "@/hooks/use-server-table";
 import type { FormInstance } from "antd";
-import { App, Button, Dropdown, Space, Switch, Table, Tooltip, Typography } from "antd";
+import { App, Button, Space, Switch, Table, Tooltip, Typography } from "antd";
 import type { MutableRefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -296,14 +295,14 @@ export default function ShipmentsTable({
   const deliveryStatusUpdating = dataSource.some(isDeliveryStatusUpdating);
   const statusUpdating = instructionUpdating || batchDelivering || deliveryStatusUpdating;
 
-  async function copyShipmentNumbers(separator: "," | "\n") {
+  async function copyShipmentNumbers() {
     const numbers = selectedRecords.map(row => row.shipment_no?.trim()).filter(Boolean);
     if (!numbers.length) {
       message.warning("所选记录没有可复制的货件号");
       return;
     }
     try {
-      await navigator.clipboard.writeText(numbers.join(separator));
+      await navigator.clipboard.writeText(numbers.join(","));
       const skipped = selectedRowKeys.length - numbers.length;
       const result = `已复制 ${numbers.length} 个货件号`;
       if (skipped) message.warning(`${result}，已跳过 ${skipped} 条缺少货件号的记录`);
@@ -706,22 +705,14 @@ export default function ShipmentsTable({
           <Tooltip key="create" title="新增货件">
             <Button type="text" icon={<PlusOutlined />} disabled={batchDelivering} onClick={onCreate} />
           </Tooltip>,
-          <Dropdown
+          <Button
             key="copy-shipment-numbers"
-            trigger={["click"]}
+            icon={<CopyOutlined />}
             disabled={loading || !hasSelectedRows}
-            menu={{
-              items: [
-                { key: "comma", label: "逗号分隔" },
-                { key: "newline", label: "每行一个" },
-              ],
-              onClick: ({ key }) => void copyShipmentNumbers(key === "comma" ? "," : "\n"),
-            }}
+            onClick={copyShipmentNumbers}
           >
-            <Button icon={<CopyOutlined />}>
-              复制货件号 <DownOutlined />
-            </Button>
-          </Dropdown>,
+            复制货件号
+          </Button>,
           <Tooltip key="batch-delivered" title="仅处理已到送仓日期且尚未送仓的货件">
             <Button
               icon={<CheckCircleOutlined />}
