@@ -1,4 +1,5 @@
 import {
+  CopyOutlined,
   DeleteOutlined,
   EditOutlined,
   FileSyncOutlined,
@@ -6,8 +7,8 @@ import {
   QrcodeOutlined,
 } from "@ant-design/icons";
 import type { ProColumns } from "@ant-design/pro-components";
-import { Button, Select, Tooltip, Typography } from "antd";
-import { hasShipmentArrived } from "@/lib/shipment-instruction";
+import { Button, Select, Tooltip, Typography, message } from "antd";
+import { getShipmentInstruction, hasShipmentArrived } from "@/lib/shipment-instruction";
 
 import {
   formatShipmentDate,
@@ -616,10 +617,11 @@ export function getShipmentColumns(
     {
       title: "操作",
       valueType: "option",
-      width: 150,
+      width: 184,
       fixed: "right",
       search: false,
       render: (_, record) => {
+        const instruction = getShipmentInstruction(record);
         const hasCartonLabelUrl = Boolean(record.carton_label_url?.trim());
         const hasTrackingNo = Boolean(record.tracking_no?.trim());
         const hasLogisticsBoxMarkUrl = Boolean(
@@ -669,6 +671,23 @@ export function getShipmentColumns(
               />
             </Tooltip>
           ) : null,
+          <Tooltip key="copy-instruction" title={instruction ? "复制指令" : "请补齐货件号或送仓货件号"}>
+            <Button
+              type="text"
+              size="small"
+              aria-label="复制指令"
+              icon={<CopyOutlined />}
+              disabled={!instruction}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(instruction);
+                  message.success("指令已复制");
+                } catch {
+                  message.error("复制失败，请检查剪贴板权限");
+                }
+              }}
+            />
+          </Tooltip>,
           <Tooltip key="edit" title="编辑">
             <Button
               type="text"

@@ -4,6 +4,7 @@ import {
   BarcodeOutlined,
   CalculatorOutlined,
   CheckCircleOutlined,
+  CopyOutlined,
   DeleteOutlined,
   FilePdfOutlined,
   KeyOutlined,
@@ -293,6 +294,23 @@ export default function ShipmentsTable({
   );
   const deliveryStatusUpdating = dataSource.some(isDeliveryStatusUpdating);
   const statusUpdating = instructionUpdating || batchDelivering || deliveryStatusUpdating;
+
+  async function copyShipmentNumbers() {
+    const numbers = selectedRecords.map(row => row.shipment_no?.trim()).filter(Boolean);
+    if (!numbers.length) {
+      message.warning("所选记录没有可复制的货件号");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(numbers.join(","));
+      const skipped = selectedRowKeys.length - numbers.length;
+      const result = `已复制 ${numbers.length} 个货件号`;
+      if (skipped) message.warning(`${result}，已跳过 ${skipped} 条缺少货件号的记录`);
+      else message.success(result);
+    } catch {
+      message.error("复制失败，请检查剪贴板权限");
+    }
+  }
 
   const handleChangeInstructionStatus = useCallback(async (record: ShipmentRecord, value: string) => {
     if (statusUpdating) return;
@@ -687,6 +705,14 @@ export default function ShipmentsTable({
           <Tooltip key="create" title="新增货件">
             <Button type="text" icon={<PlusOutlined />} disabled={batchDelivering} onClick={onCreate} />
           </Tooltip>,
+          <Button
+            key="copy-shipment-numbers"
+            icon={<CopyOutlined />}
+            disabled={loading || !hasSelectedRows}
+            onClick={copyShipmentNumbers}
+          >
+            复制货件号
+          </Button>,
           <Tooltip key="batch-delivered" title="仅处理已到送仓日期且尚未送仓的货件">
             <Button
               icon={<CheckCircleOutlined />}
