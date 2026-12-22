@@ -57,15 +57,15 @@ test("未开船或无时效时不计算；跨月、跨年、闰年按日历天�
   }
 });
 
-test("已到港和清关中可编辑预计送仓日期，须尚未到仓且至少晚两天", () => {
+test("预计送仓日期不限制最新轨迹，须尚未到仓且至少晚两天", () => {
   const record = {
-    latest_track: "已到港", warehouse_arrived_time: null,
+    warehouse_arrived_time: null,
     estimated_warehouse_arrived_time: "2026-10-23",
   };
-  assert.equal(estimates.canEditEstimatedDelivery(record), true);
-  assert.equal(estimates.canEditEstimatedDelivery({ ...record, latest_track: " 清关中 " }), true);
+  for (const latest_track of [null, "", "已开船", "已到港，待卸船提柜转关", "转关中", "清关中", "已清关放行"]) {
+    assert.equal(estimates.canEditEstimatedDelivery({ ...record, latest_track }), true);
+  }
   for (const overrides of [
-    { latest_track: "已开船" }, { latest_track: "已到仓" },
     { warehouse_arrived_time: "2026-10-23" }, { estimated_warehouse_arrived_time: null },
   ]) assert.equal(estimates.canEditEstimatedDelivery({ ...record, ...overrides }), false);
   assert.equal(estimates.isValidEstimatedDeliveryDate(null, "2026-10-25"), false);
@@ -123,17 +123,19 @@ test("接口拒绝绕过界面的非法天数和日期，不写入数据库", as
   }
 });
 
-test("已到港时接口允许填写和清空预计送仓时间，仍校验两天间隔", async () => {
-  const api = loadPatch({ latest_track: "已到港" });
-  assert.equal((await api.patch({ estimated_delivery_time: "2026-10-24" })).status, 400);
-  assert.equal(api.updates.length, 0);
-  assert.equal((await api.patch({ estimated_delivery_time: "2026-10-25" })).status, 200);
-  assert.equal((await api.patch({ estimated_delivery_time: null })).status, 200);
+test("接口允许不同轨迹和无轨迹货件填写和清空预计送仓时间，仍校验两天间隔", async () => {
+  for (const latest_track of [null, "已开船", "已到港", "美国已提柜，转关中", "已清关放行"]) {
+    const api = loadPatch({ latest_track });
+    assert.equal((await api.patch({ estimated_delivery_time: "2026-10-24" })).status, 400);
+    assert.equal(api.updates.length, 0);
+    assert.equal((await api.patch({ estimated_delivery_time: "2026-10-25" })).status, 200);
+    assert.equal((await api.patch({ estimated_delivery_time: null })).status, 200);
+  }
 });
 
-test("接口根据数据库当前状态校验最新轨迹、开船时间和编辑权限", async () => {
+test("接口根据数据库当前状态校验到仓时间、开船时间和编辑权限", async () => {
   for (const existing of [
-    { latest_track: "已开船" }, { sailing_time: null },
+    { sailing_time: null },
     { estimated_duration_days: null }, { warehouse_arrived_time: "2026-10-23" },
   ]) {
     const api = loadPatch(existing);

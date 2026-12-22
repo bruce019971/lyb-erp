@@ -38,7 +38,6 @@ type ShipmentTrackBeforeUpdateRow = {
   shipment_record_id: string;
   warehouse_arrived_time: string | null;
   sailing_time: string | null;
-  latest_track: string | null;
   estimated_duration_days: number | null;
 };
 
@@ -155,7 +154,7 @@ export async function PATCH(
       const { data: existingTrackData, error: existingTrackError } =
         await adminClient
           .from("shipment_tracks")
-          .select("shipment_record_id, warehouse_arrived_time, sailing_time, latest_track, estimated_duration_days")
+          .select("shipment_record_id, warehouse_arrived_time, sailing_time, estimated_duration_days")
           .eq("id", trackId)
           .single();
 
@@ -173,12 +172,11 @@ export async function PATCH(
           updateValues.estimated_duration_days ?? existingTrack.estimated_duration_days ?? DEFAULT_ESTIMATED_DURATION_DAYS,
         );
         if (!canEditEstimatedDelivery({
-          latest_track: existingTrack.latest_track,
           warehouse_arrived_time: "warehouse_arrived_time" in updateValues
             ? updateValues.warehouse_arrived_time ?? null : existingTrack.warehouse_arrived_time,
           estimated_warehouse_arrived_time: arrival,
         })) {
-          throw new Error("仅已到港或清关中、尚未到仓且已有预计到仓时间的货件可编辑预计送仓时间");
+          throw new Error("仅尚未到仓且已有预计到仓时间的货件可编辑预计送仓时间");
         }
         if (updateValues.estimated_delivery_time &&
           !isValidEstimatedDeliveryDate(arrival, updateValues.estimated_delivery_time)) {

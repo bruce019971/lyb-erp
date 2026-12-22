@@ -441,7 +441,7 @@ export function getShipmentTrackColumns(
           onCancel={onCancelTrackDateEdit}
         />
       ) : (
-        <Tooltip title="已到港或清关中、尚未到仓且已有预计到仓时间的货件可双击编辑，预计送仓时间须至少晚于预计到仓时间2天">
+        <Tooltip title="尚未到仓且已有预计到仓时间的货件可双击编辑，预计送仓时间须至少晚于预计到仓时间2天">
           <Typography.Text className="block min-h-6 whitespace-nowrap">
             {formatShipmentTrackDate(record.estimated_delivery_time) || "-"}
           </Typography.Text>

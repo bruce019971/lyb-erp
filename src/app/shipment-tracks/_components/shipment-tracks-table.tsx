@@ -386,7 +386,7 @@ export default function ShipmentTracksTable({
       !canEditEstimatedDelivery(record) ||
       (typeof nextValue === "string" && !isValidEstimatedDeliveryDate(record.estimated_warehouse_arrived_time, nextValue))
     )) {
-      messageApi.error("仅已到港或清关中且尚未到仓的货件可编辑，预计送仓时间须至少晚于预计到仓时间2天");
+      messageApi.error("仅尚未到仓且已有预计到仓时间的货件可编辑，预计送仓时间须至少晚于预计到仓时间2天");
       return;
     }
     const currentValue = record[field] ?? null;
