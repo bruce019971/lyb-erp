@@ -9,6 +9,7 @@ import {
   formatShipmentTrackDate,
   canEditEstimatedDelivery,
   isValidEstimatedDeliveryDate,
+  latestTrackOptions,
   type ShipmentTrackEditableField,
   type ShipmentTrackRecord,
 } from "../_lib/shipment-tracks";
@@ -301,11 +302,8 @@ export function getShipmentTrackColumns(
       fieldProps: {
         placeholder: "请选择最新轨迹",
         allowClear: true,
-        options: [
-          { label: "已到港", value: "已到港" },
-          { label: "清关中", value: "清关中" },
-          { label: "已到仓", value: "已到仓" },
-        ],
+        showSearch: true,
+        options: latestTrackOptions,
       },
       render: (_, record) =>
         record.latest_track ? (

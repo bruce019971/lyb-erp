@@ -7,6 +7,7 @@ import {
   calculateShipmentTrackDurationDays,
   calculateEstimatedWarehouseArrival,
   DEFAULT_ESTIMATED_DURATION_DAYS,
+  latestTrackPattern,
   sanitizeShipmentTrackText,
   type ShipmentTrackEvent,
   type ShipmentTrackRecord,
@@ -44,6 +45,7 @@ type ShipmentTrackFilterState = {
 };
 
 interface ShipmentTrackSearchQuery {
+  regexMatch(field: string, pattern: string): this;
   eq(field: string, value: string): this;
   gt(field: string, value: number): this;
   in(field: string, values: string[]): this;
@@ -235,7 +237,16 @@ function applyShipmentTrackFilterState<TQuery extends ShipmentTrackSearchQuery>(
   let nextQuery = query;
 
   if (state.latestTrack) {
-    nextQuery = nextQuery.eq("latest_track", state.latestTrack);
+    const pattern = latestTrackPattern(state.latestTrack);
+    if (state.latestTrack === "暂无轨迹") {
+      nextQuery = nextQuery.or("latest_track.is.null,latest_track.match.^\\s*$");
+    } else if (pattern) {
+      nextQuery = state.latestTrack === "其他轨迹"
+        ? nextQuery.not("latest_track", "match", pattern)
+        : nextQuery.regexMatch("latest_track", pattern);
+    } else {
+      nextQuery = nextQuery.eq("latest_track", state.latestTrack);
+    }
   }
 
   if (state.showOverdueShipments) {
