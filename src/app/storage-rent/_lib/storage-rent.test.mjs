@@ -16,12 +16,12 @@ const rent = await loadPureModule("./storage-rent.ts");
 const permissions = await loadPureModule("../../../lib/storage-rent-permissions.ts");
 const shipment = {
   id: "shipment-1", shipment_no: "S001", product_name: "产品A", box_count: 3,
-  overseas_warehouse_arrived_at: "2026-09-01", appointment_time: "2026-10-02",
+  overseas_warehouse_arrived_at: "2026-09-01", appointment_time: "2026-10-03",
   delivery_status: "是", status: "有效", storage_rent_paid_status: "否",
 };
 
-test("超期天数扣除30天免租期且最低为0，31天收一天仓租", () => {
-  for (const appointment_time of ["2026-09-01", "2026-09-30", "2026-10-01"]) {
+test("超期天数按日期差减30再减1且最低为0，32天收一天仓租", () => {
+  for (const appointment_time of ["2026-09-01", "2026-09-30", "2026-10-01", "2026-10-02"]) {
     const free = rent.calculateStorageRent({ ...shipment, appointment_time });
     assert.equal(free.overdue_days, 0);
     assert.equal(free.storage_fee, 0);
@@ -29,25 +29,34 @@ test("超期天数扣除30天免租期且最低为0，31天收一天仓租", () 
   const result = rent.calculateStorageRent(shipment);
   assert.equal(result.overdue_days, 1);
   assert.equal(result.storage_fee, 2.4);
-  assert.equal(rent.calculateStorageRent({ ...shipment, appointment_time: "2026-10-03" }).storage_fee, 4.8);
+  assert.equal(rent.calculateStorageRent({ ...shipment, appointment_time: "2026-10-04" }).storage_fee, 4.8);
 });
 
-test("账单货件70459003日期差41天，超期天数和收费日均为11天", () => {
+test("货件70352758扣除10月31日后按2天计租", () => {
+  const result = rent.calculateStorageRent({ ...shipment,
+    shipment_no: "70352758", box_count: 2,
+    overseas_warehouse_arrived_at: "2026-10-01", appointment_time: "2026-11-03",
+  });
+  assert.equal(result.overdue_days, 2);
+  assert.equal(result.storage_fee, 3.2);
+});
+
+test("账单货件70459003日期差41天，超期天数和收费日均为10天", () => {
   const result = rent.calculateStorageRent({ ...shipment,
     shipment_no: "70459003", box_count: 4,
     overseas_warehouse_arrived_at: "2026-08-14", appointment_time: "2026-09-24",
   });
-  assert.equal(result.overdue_days, 11);
-  assert.equal(result.storage_fee, 35.2);
+  assert.equal(result.overdue_days, 10);
+  assert.equal(result.storage_fee, 32);
 });
 
-test("按仓储天数分段累计，31至60天每箱每天0.8元，61至90天每箱每天1元", () => {
+test("按超期天数分段累计，前30天每箱每天0.8元，接下来30天每箱每天1元", () => {
   for (const [storageDays, feePerBox] of [
-    [31, 0.8], [59, 23.2], [60, 24], [61, 25], [75, 39], [89, 53], [90, 54], [91, 54.8],
+    [31, 0], [32, 0.8], [60, 23.2], [61, 24], [62, 25], [76, 39], [90, 53], [91, 54], [92, 54.8],
   ]) {
     const deliveryDate = new Date(Date.UTC(2026, 8, 1 + storageDays)).toISOString().slice(0, 10);
     const result = rent.calculateStorageRent({ ...shipment, appointment_time: deliveryDate });
-    assert.equal(result.overdue_days, storageDays - 30);
+    assert.equal(result.overdue_days, storageDays - 30 - 1);
     assert.equal(result.storage_fee, Math.round(feePerBox * 100) * shipment.box_count / 100);
   }
 });
@@ -58,16 +67,16 @@ test("合计包含跨档费用，不把前30个收费日追溯改按1元计算",
     rent.calculateStorageRent({ ...shipment, box_count: 3, appointment_time: "2026-11-01" }),
     rent.calculateStorageRent({ ...shipment, box_count: 1, appointment_time: "2026-11-30" }),
   ];
-  assert.deepEqual(data.map((row) => row.storage_fee), [48, 75, 54]);
-  assert.equal(rent.summarizeStorageRent(data).total_fee, 177);
+  assert.deepEqual(data.map((row) => row.storage_fee), [46.4, 72, 53]);
+  assert.equal(rent.summarizeStorageRent(data).total_fee, 171.4);
 });
 
 test("按日历日期处理跨年、闰年和夏令时，无时区偏差", () => {
   for (const [arrival, delivery, overdue] of [
-    ["2024-02-01", "2024-03-03", 1],
-    ["2025-02-01", "2025-03-04", 1],
-    ["2025-12-15", "2026-01-15", 1],
-    ["2026-03-01", "2026-04-01", 1],
+    ["2024-02-01", "2024-03-04", 1],
+    ["2025-02-01", "2025-03-05", 1],
+    ["2025-12-15", "2026-01-16", 1],
+    ["2026-03-01", "2026-04-02", 1],
   ]) {
     assert.equal(rent.calculateStorageRent({ ...shipment,
       overseas_warehouse_arrived_at: arrival, appointment_time: delivery,
@@ -77,10 +86,10 @@ test("按日历日期处理跨年、闰年和夏令时，无时区偏差", () =>
 
 test("兼容数据库实际返回的带时间和时区的日期，保持货件页面的日历日期", () => {
   for (const [arrival, delivery] of [
-    ["2026-09-01T00:00:00+00:00", "2026-10-02T00:00:00+00:00"],
-    ["2026-09-01T00:00:00.000Z", "2026-10-02T00:00:00.000Z"],
-    ["2026-09-01T00:00:00+08:00", "2026-10-02T23:59:59-06:00"],
-    ["2026-09-01 00:00:00+00:00", "2026-10-02"],
+    ["2026-09-01T00:00:00+00:00", "2026-10-03T00:00:00+00:00"],
+    ["2026-09-01T00:00:00.000Z", "2026-10-03T00:00:00.000Z"],
+    ["2026-09-01T00:00:00+08:00", "2026-10-03T23:59:59-06:00"],
+    ["2026-09-01 00:00:00+00:00", "2026-10-03"],
   ]) {
     const result = rent.calculateStorageRent({ ...shipment,
       overseas_warehouse_arrived_at: arrival, appointment_time: delivery,
@@ -88,7 +97,7 @@ test("兼容数据库实际返回的带时间和时区的日期，保持货件�
     assert.equal(result.overdue_days, 1);
     assert.equal(result.storage_fee, 2.4);
     assert.equal(result.overseas_warehouse_arrived_at, "2026-09-01");
-    assert.equal(result.appointment_time, "2026-10-02");
+    assert.equal(result.appointment_time, "2026-10-03");
   }
   assert.equal(rent.calculateStorageRent({ ...shipment,
     overseas_warehouse_arrived_at: "2026-02-30T00:00:00+00:00",
@@ -201,7 +210,7 @@ function loadRoute({ loggedIn = true, allowed = true, enabled = true,
           shipment_no: this.from === 0 ? "S001" : "S002",
           product_name: this.from === 0 ? "产品A" : "产品 B 组合",
           overseas_warehouse_arrived_at: "2026-09-01T00:00:00+00:00",
-          appointment_time: "2026-10-02T00:00:00+00:00",
+          appointment_time: "2026-10-03T00:00:00+00:00",
         })), error: null }).then(resolve);
       },
     };

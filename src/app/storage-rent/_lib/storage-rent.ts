@@ -66,9 +66,9 @@ export function calculateStorageRent(
   const deliveryDay = Date.parse(`${deliveryDate}T00:00:00.000Z`) / MILLISECONDS_PER_DAY;
   if (deliveryDay < arrivedDay) return { ...record, calculation_note: "送仓日期早于到仓日期，无法计算仓租" };
 
-  // 超期天数按日历差扣除前30天免租期，免租期内记为0天。
+  // 超期天数＝送仓日期－到仓日期－30－1，最低为0天。
   const storageDays = deliveryDay - arrivedDay;
-  const chargeableDays = Math.max(storageDays - FREE_STORAGE_DAYS, 0);
+  const chargeableDays = Math.max(storageDays - FREE_STORAGE_DAYS - 1, 0);
 
   const boxCount = shipment.box_count;
   const validBoxCount = typeof boxCount === "number" &&
