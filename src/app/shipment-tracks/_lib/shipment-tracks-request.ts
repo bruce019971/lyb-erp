@@ -236,17 +236,9 @@ function applyShipmentTrackFilterState<TQuery extends ShipmentTrackSearchQuery>(
 ) {
   let nextQuery = query;
 
-  if (state.latestTrack) {
-    const pattern = latestTrackPattern(state.latestTrack);
-    if (state.latestTrack === "暂无轨迹") {
-      nextQuery = nextQuery.or("latest_track.is.null,latest_track.match.^\\s*$");
-    } else if (pattern) {
-      nextQuery = state.latestTrack === "其他轨迹"
-        ? nextQuery.not("latest_track", "match", pattern)
-        : nextQuery.regexMatch("latest_track", pattern);
-    } else {
-      nextQuery = nextQuery.eq("latest_track", state.latestTrack);
-    }
+  const pattern = latestTrackPattern(state.latestTrack);
+  if (pattern) {
+    nextQuery = nextQuery.regexMatch("latest_track", pattern);
   }
 
   if (state.showOverdueShipments) {

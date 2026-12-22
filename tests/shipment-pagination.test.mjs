@@ -135,37 +135,35 @@ test('轨迹筛选选项只查询数据库聚合结果', async () => {
 
 test('最新轨迹按当前事件分类，预告、待办和放行阶段互不混淆', () => {
   const { latestTrackOptions, latestTrackPattern } = load('src/app/shipment-tracks/_lib/shipment-tracks.ts', {});
-  const stages = latestTrackOptions.map(({ value }) => value).filter(value => !['暂无轨迹', '其他轨迹'].includes(value));
+  const stages = latestTrackOptions.map(({ value }) => value);
+  assert.deepEqual(stages, ['转关中', '转关完成', '清关中', '清关完成']);
   for (const [text, expected] of [
-    ['已开船，预计12/16到港', '已开船'],
-    ['原预计 12 月 16 日到港，现延期至 18 日', '船期调整'],
-    [' 已到港，待卸船提柜转关', '已到港'],
-    ['已到港，待提柜', '已到港'],
-    ['待提柜转关', '已到港'],
+    ['已到港，待卸船提柜转关', null],
+    ['待提柜转关', null],
+    ['转关中', '转关中'],
     ['已提柜，转关中', '转关中'],
     ['美国已提柜，转关中', '转关中'],
     ['转关完成', '转关完成'],
     ['清关中', '清关中'],
-    ['已清关放行', '已清关放行'],
-    ['已报关放行', '已报关放行'],
-    ['已到仓', '已到仓'],
-    ['计划到港', null],
-    ['尚未到港', null],
+    ['清关完成', '清关完成'],
+    ['已清关放行', '清关完成'],
+    ['货物清关已放行', '清关完成'],
+    ['已报关放行', null],
+    ['已到仓', null],
   ]) {
     const matches = stages.filter(value => new RegExp(latestTrackPattern(value)).test(text));
     assert.deepEqual(matches, expected ? [expected] : [], text);
-    assert.equal(new RegExp(latestTrackPattern('其他轨迹')).test(text), Boolean(expected));
   }
 });
 
 test('最新轨迹分类在分页前生效，列表和汇总使用相同条件', async () => {
   const { api, calls } = harness(tracks, () => ({ rows: [] }));
-  for (const latest_track of ['已到港', '转关中', '其他轨迹', '暂无轨迹']) {
+  for (const latest_track of ['转关中', '转关完成', '清关中', '清关完成']) {
     const params = { latest_track, logistics_provider: ['日升辉'] };
     await api.requestShipmentTrackRecords(params);
     await api.requestShipmentTrackSummary(params);
     const [page, summary] = calls.splice(0).map(url => url.searchParams);
-    const key = latest_track === '暂无轨迹' ? 'or' : 'latest_track';
+    const key = 'latest_track';
     assert.ok(page.get(key)?.includes('match.'));
     assert.equal(page.get(key), summary.get(key));
     assert.equal(page.get('shipment.logistics_provider'), 'in.(日升辉)');

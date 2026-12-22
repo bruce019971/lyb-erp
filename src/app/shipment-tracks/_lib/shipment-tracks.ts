@@ -1,33 +1,18 @@
 export const DEFAULT_ESTIMATED_DURATION_DAYS = 40;
 
-// 按日升辉的实际文案匹配最新事件。限定开头，避免将预计到港、待转关当作已发生。
+// 只匹配最新事件，避免将“待提柜转关”归为“转关中”。
 const trackStages = new Map([
-  ["订单创建", "订单创建|已创建订单"],
-  ["已签收", "已签收"],
-  ["已入库", "已入库"],
-  ["已出库", "已出库"],
-  ["已装柜", "已装柜|已打板"],
-  ["已报关", "已报关(?!放行)"],
-  ["已报关放行", "已报关放行|报关已放行"],
-  ["船期调整", "船舶延误|原预计.*延期|(将原|原|船司).*船期.*顺延|船司.*原ETD|大船Delayed|新船期|原.*船期.*推迟"],
-  ["已开船", "已开船|已开航|已启航|已离港|已发船"],
-  ["已到港", "(货物)?已到港|待提柜转关"],
   ["转关中", "((美国)?已提柜[，,、；; ]*)?(正在转关|转关中|转关进行中)"],
   ["转关完成", "((美国)?已提柜[，,、；; ]*)?(转关完成|已完成转关|已转关完成)"],
   ["清关中", "(货物)?(清关中|正在清关|清关进行中)"],
-  ["已清关放行", "(货物)?(已清关放行|清关已放行)"],
-  ["海关查验", "(国内)?海关(查验|卡单)|放行后海关DR核查"],
-  ["查验已放行", "查验已放行"],
-  ["已到仓", "(货物)?已到仓"],
+  ["清关完成", "(货物)?(清关完成|已完成清关|已清关完成|已清关放行|清关已放行|清关放行)"],
 ]);
 
-export const latestTrackOptions = [...trackStages.keys(), "暂无轨迹", "其他轨迹"]
+export const latestTrackOptions = [...trackStages.keys()]
   .map((value) => ({ label: value, value }));
 
 export function latestTrackPattern(stage: string) {
-  const pattern = stage === "其他轨迹"
-    ? [...trackStages.values(), "$"].join("|")
-    : trackStages.get(stage);
+  const pattern = trackStages.get(stage);
   return pattern ? `^\\s*(${pattern})` : null;
 }
 
