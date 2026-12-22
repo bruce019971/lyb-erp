@@ -57,12 +57,13 @@ test("未开船或无时效时不计算；跨月、跨年、闰年按日历天�
   }
 });
 
-test("预计送仓日期须至少晚两天，只有清关中且尚未到仓的货件能编辑", () => {
+test("已到港和清关中可编辑预计送仓日期，须尚未到仓且至少晚两天", () => {
   const record = {
-    latest_track: "清关中", warehouse_arrived_time: null,
+    latest_track: "已到港", warehouse_arrived_time: null,
     estimated_warehouse_arrived_time: "2026-10-23",
   };
   assert.equal(estimates.canEditEstimatedDelivery(record), true);
+  assert.equal(estimates.canEditEstimatedDelivery({ ...record, latest_track: " 清关中 " }), true);
   for (const overrides of [
     { latest_track: "已开船" }, { latest_track: "已到仓" },
     { warehouse_arrived_time: "2026-10-23" }, { estimated_warehouse_arrived_time: null },
@@ -122,7 +123,15 @@ test("接口拒绝绕过界面的非法天数和日期，不写入数据库", as
   }
 });
 
-test("接口根据数据库当前状态校验清关状态、开船时间和编辑权限", async () => {
+test("已到港时接口允许填写和清空预计送仓时间，仍校验两天间隔", async () => {
+  const api = loadPatch({ latest_track: "已到港" });
+  assert.equal((await api.patch({ estimated_delivery_time: "2026-10-24" })).status, 400);
+  assert.equal(api.updates.length, 0);
+  assert.equal((await api.patch({ estimated_delivery_time: "2026-10-25" })).status, 200);
+  assert.equal((await api.patch({ estimated_delivery_time: null })).status, 200);
+});
+
+test("接口根据数据库当前状态校验最新轨迹、开船时间和编辑权限", async () => {
   for (const existing of [
     { latest_track: "已开船" }, { sailing_time: null },
     { estimated_duration_days: null }, { warehouse_arrived_time: "2026-10-23" },

@@ -178,7 +178,7 @@ export async function PATCH(
             ? updateValues.warehouse_arrived_time ?? null : existingTrack.warehouse_arrived_time,
           estimated_warehouse_arrived_time: arrival,
         })) {
-          throw new Error("仅清关中且已有预计到仓时间的货件可编辑预计送仓时间");
+          throw new Error("仅已到港或清关中、尚未到仓且已有预计到仓时间的货件可编辑预计送仓时间");
         }
         if (updateValues.estimated_delivery_time &&
           !isValidEstimatedDeliveryDate(arrival, updateValues.estimated_delivery_time)) {

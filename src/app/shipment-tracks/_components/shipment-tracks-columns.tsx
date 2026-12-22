@@ -302,6 +302,7 @@ export function getShipmentTrackColumns(
         placeholder: "请选择最新轨迹",
         allowClear: true,
         options: [
+          { label: "已到港", value: "已到港" },
           { label: "清关中", value: "清关中" },
           { label: "已到仓", value: "已到仓" },
         ],
@@ -442,7 +443,7 @@ export function getShipmentTrackColumns(
           onCancel={onCancelTrackDateEdit}
         />
       ) : (
-        <Tooltip title="仅清关中且已有预计到仓时间的货件可双击编辑，须至少晚于预计到仓时间2天">
+        <Tooltip title="已到港或清关中、尚未到仓且已有预计到仓时间的货件可双击编辑，预计送仓时间须至少晚于预计到仓时间2天">
           <Typography.Text className="block min-h-6 whitespace-nowrap">
             {formatShipmentTrackDate(record.estimated_delivery_time) || "-"}
           </Typography.Text>

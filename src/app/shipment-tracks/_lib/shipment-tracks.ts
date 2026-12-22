@@ -52,7 +52,8 @@ export function calculateEstimatedWarehouseArrival(
 export function canEditEstimatedDelivery(
   record: Pick<ShipmentTrackRecord, "latest_track" | "warehouse_arrived_time" | "estimated_warehouse_arrived_time">,
 ) {
-  return record.latest_track?.trim() === "清关中" &&
+  const status = record.latest_track?.trim();
+  return (status === "已到港" || status === "清关中") &&
     !record.warehouse_arrived_time && Boolean(record.estimated_warehouse_arrived_time);
 }
 
